@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>SahaRota – Zabıta Şikayet Tekrar Tespiti ve Rota Sistemi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    .leaflet-container { z-index: 10; font-family: inherit; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col md:flex-row pb-20 md:pb-0">
+
+  <!-- MOBİL ÜST BAR -->
+  <header class="md:hidden sticky top-0 z-30 bg-slate-900 text-slate-100 px-4 py-3 flex items-center justify-between gap-2 shadow">
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="bg-amber-500 text-slate-950 font-bold px-2 py-0.5 rounded text-xs">SR</span>
+      <span class="font-bold text-sm tracking-tight">SahaRota</span>
+    </div>
+    <select id="mobileUserSelect" onchange="changeActiveUser('mobile')"
+      class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white max-w-[190px] truncate focus:outline-none">
+    </select>
+  </header>
+
+  <!-- MASAÜSTÜ SOL MENÜ -->
+  <aside class="hidden md:flex w-64 bg-slate-900 text-slate-100 flex-col justify-between shrink-0 min-h-screen">
+    <div>
+      <div class="p-5 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="bg-amber-500 text-slate-950 font-bold px-2 py-1 rounded text-sm">SR</span>
+          <h1 class="text-lg font-bold tracking-tight">SahaRota</h1>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Zabıta İç Operasyon & Tekrar Kontrol Paneli</p>
+      </div>
+
+      <nav class="p-3 space-y-1">
+        <button onclick="switchTab('dashboard')" id="nav-dashboard"
+          class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium bg-amber-500 text-slate-950">
+          Harita & Genel Bakış
+        </button>
+        <button onclick="switchTab('yeni-sikayet')" id="nav-yeni-sikayet"
+          class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">
+          + Şikayet Kayıt & Tekrar Kontrolü
+        </button>
+        <button onclick="switchTab('sikayetler')" id="nav-sikayetler"
+          class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">
+          Şikayet Havuzu & Loglar
+        </button>
+        <button onclick="switchTab('rotalar')" id="nav-rotalar"
+          class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">
+          Saha Rotaları (2. Aşama)
+        </button>
+      </nav>
+    </div>
+
+    <div class="p-4 border-t border-slate-800 bg-slate-950/50">
+      <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Aktif Oturum (Test)</label>
+      <select id="activeUserSelect" onchange="changeActiveUser('desktop')"
+        class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none">
+      </select>
+      <p id="activeUserRoleBadge" class="text-[11px] text-amber-400 mt-1.5 font-medium"></p>
+    </div>
+  </aside>
+
+  <!-- MOBİL ALT GEZİNME ÇUBUĞU -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-900 border-t border-slate-800 grid grid-cols-4 text-[11px] font-medium">
+    <button onclick="switchTab('dashboard')" id="m-nav-dashboard"
+      class="m-nav-btn py-2.5 px-1 flex flex-col items-center justify-center gap-0.5 text-amber-400 bg-slate-800/80">
+      <span class="text-sm">🗺️</span>
+      <span>Harita</span>
+    </button>
+    <button onclick="switchTab('yeni-sikayet')" id="m-nav-yeni-sikayet"
+      class="m-nav-btn py-2.5 px-1 flex flex-col items-center justify-center gap-0.5 text-slate-400">
+      <span class="text-sm">➕</span>
+      <span>Kayıt</span>
+    </button>
+    <button onclick="switchTab('sikayetler')" id="m-nav-sikayetler"
+      class="m-nav-btn py-2.5 px-1 flex flex-col items-center justify-center gap-0.5 text-slate-400">
+      <span class="text-sm">📋</span>
+      <span>Havuz</span>
+    </button>
+    <button onclick="switchTab('rotalar')" id="m-nav-rotalar"
+      class="m-nav-btn py-2.5 px-1 flex flex-col items-center justify-center gap-0.5 text-slate-400">
+      <span class="text-sm">🚓</span>
+      <span>Rotalar</span>
+    </button>
+  </nav>
+
+  <!-- ANA İÇERİK -->
+  <main class="flex-1 p-3 sm:p-4 md:p-6 overflow-y-auto">
+
+    <!-- Üst Özet Kartları -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 mb-4 sm:mb-6">
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-[11px] sm:text-xs text-slate-500 font-medium">Toplam Şikayet</p>
+        <p id="stat-total" class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">0</p>
+      </div>
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-[11px] sm:text-xs text-slate-500 font-medium">Açık / Rotada</p>
+        <p id="stat-open" class="text-xl sm:text-2xl font-bold text-amber-600 mt-0.5">0</p>
+      </div>
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-[11px] sm:text-xs text-slate-500 font-medium">Yakalanan Tekrar</p>
+        <p id="stat-duplicate" class="text-xl sm:text-2xl font-bold text-rose-600 mt-0.5">0</p>
+        <p class="text-[10px] sm:text-[11px] text-slate-400">Gereksiz çıkış önlendi</p>
+      </div>
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-[11px] sm:text-xs text-slate-500 font-medium">Çözülen</p>
+        <p id="stat-solved" class="text-xl sm:text-2xl font-bold text-emerald-600 mt-0.5">0</p>
+      </div>
+    </section>
+
+    <!-- SEKME 1: HARİTA & MAHALLE YOĞUNLUĞU -->
+    <section id="tab-dashboard" class="tab-content space-y-4">
+      <div class="bg-white p-3.5 sm:p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Mahalle Bazlı Şikayet Haritası</h2>
+            <p class="text-xs text-slate-500">Noktalara dokunarak tekrar yarıçapını ve çözüm durumunu inceleyin.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="mapFilterMahalle" onchange="renderDashboardMap()"
+              class="border border-slate-300 rounded-lg px-2.5 py-2 text-base sm:text-xs bg-white">
+              <option value="">Tüm Mahalleler</option>
+            </select>
+            <select id="mapFilterKategori" onchange="renderDashboardMap()"
+              class="border border-slate-300 rounded-lg px-2.5 py-2 text-base sm:text-xs bg-white">
+              <option value="">Tüm Kategoriler</option>
+            </select>
+            <select id="mapFilterDurum" onchange="renderDashboardMap()"
+              class="border border-slate-300 rounded-lg px-2.5 py-2 text-base sm:text-xs bg-white">
+              <option value="">Tüm Durumlar</option>
+              <option value="beklemede">Beklemede</option>
+              <option value="rotada">Rotada</option>
+              <option value="inceleniyor">İnceleniyor</option>
+              <option value="cozuldu">Çözüldü</option>
+              <option value="reddedildi">Reddedildi (Mükerrer)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="mainMap" class="w-full h-[330px] sm:h-[420px] md:h-[460px] rounded-lg border border-slate-200"></div>
+
+        <div class="flex flex-wrap gap-3 sm:gap-4 mt-3 text-xs text-slate-600">
+          <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></i> Beklemede</span>
+          <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></i> Rotada</span>
+          <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-purple-600 inline-block"></i> İnceleniyor</span>
+          <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></i> Çözüldü</span>
+          <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></i> Reddedildi</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 2: YENİ ŞİKAYET KAYDI & CANLI TEKRAR TESPİTİ -->
+    <section id="tab-yeni-sikayet" class="tab-content hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+        <div class="lg:col-span-7 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Gelen Şikayet Kaydı & Tekrar Kontrolü</h2>
+          <p class="text-xs text-slate-500 mb-3">Konu, mesafe ve kategori gün penceresine göre otomatik mükerrer kontrolü yapılır.</p>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-4">
+            <p class="text-[11px] font-semibold text-slate-600 mb-2">Hızlı Test Senaryosu Doldur (Demo):</p>
+            <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
+              <button type="button" onclick="fillDemoScenario('solved_dup')"
+                class="text-xs bg-rose-100 text-rose-800 hover:bg-rose-200 px-3 py-2 sm:py-1.5 rounded-lg font-medium text-left sm:text-center">
+                1. Daha Önce Çözülmüş Adres
+              </button>
+              <button type="button" onclick="fillDemoScenario('open_dup')"
+                class="text-xs bg-amber-100 text-amber-800 hover:bg-amber-200 px-3 py-2 sm:py-1.5 rounded-lg font-medium text-left sm:text-center">
+                2. Şu An Rotada Olan Adres
+              </button>
+              <button type="button" onclick="fillDemoScenario('new_clean')"
+                class="text-xs bg-emerald-100 text-emerald-800 hover:bg-emerald-200 px-3 py-2 sm:py-1.5 rounded-lg font-medium text-left sm:text-center">
+                3. Temiz Yeni Şikayet
+              </button>
+            </div>
+          </div>
+
+          <form id="newComplaintForm" onsubmit="handleCreateComplaint(event)" class="space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori (`kategori_id`)</label>
+                <select id="formKategori" required onchange="checkDuplicateLive()"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">İlçe (`ilce`)</label>
+                <input type="text" id="formIlce" value="Buca" required
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Mahalle (`mahalle`)</label>
+                <input type="text" id="formMahalle" placeholder="Örn: Şirinyer" required oninput="checkDuplicateLive()"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Adres Metni (`adres_metni`)</label>
+                <input type="text" id="formAdres" placeholder="Örn: Menderes Cad. No:42" required oninput="checkDuplicateLive()"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Enlem (`enlem`)</label>
+                <input type="number" step="0.000001" id="formEnlem" value="38.388500" required oninput="checkDuplicateLive()"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Boylam (`boylam`)</label>
+                <input type="number" step="0.000001" id="formBoylam" value="27.175200" required oninput="checkDuplicateLive()"
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm" />
+              </div>
+            </div>
+
+            <div id="duplicateAlertBox" class="hidden rounded-xl p-3.5 border"></div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button type="submit" id="btnSubmitNormal"
+                class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2.5 rounded-lg">
+                Yeni Şikayet Olarak Kaydet
+              </button>
+              <button type="button" id="btnMergeDuplicate" onclick="handleLinkDuplicate()"
+                class="hidden w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-semibold px-4 py-2.5 rounded-lg">
+                Tekrar Sayısını Artır (Ekip Çıkarma)
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="lg:col-span-5 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Haritadan Konum Seç</h3>
+          <p class="text-xs text-slate-500 mb-3">Haritaya dokunduğunuzda koordinat dolar ve çevredeki kayıtlar taranır.</p>
+          <div id="pickerMap" class="w-full h-[260px] md:flex-1 md:min-h-[340px] rounded-lg border border-slate-200"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 3: ŞİKAYET HAVUZU & DURUM LOGLARI -->
+    <section id="tab-sikayetler" class="tab-content hidden">
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Şikayet Kayıtları (`sikayetler`)</h2>
+            <p class="text-xs text-slate-500">Tekrar sayısı artan kayıtlar ve saha çözüm geçmişi.</p>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-medium text-slate-700 bg-slate-100 px-3 py-2.5 rounded-lg cursor-pointer">
+            <input type="checkbox" id="filterOnlyDuplicates" onchange="renderComplaintsTable()" />
+            Sadece Tekrar Edenleri Göster (`tekrar_mi = 1`)
+          </label>
+        </div>
+
+        <!-- Mobil Kart Görünümü -->
+        <div id="complaintsMobileList" class="md:hidden space-y-3"></div>
+
+        <!-- Masaüstü Tablo Görünümü -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                <th class="py-3 px-3">ID</th>
+                <th class="py-3 px-3">Kategori</th>
+                <th class="py-3 px-3">Mahalle / Adres</th>
+                <th class="py-3 px-3">Durum</th>
+                <th class="py-3 px-3">Tekrar Bilgisi</th>
+                <th class="py-3 px-3">Tarih</th>
+                <th class="py-3 px-3 text-right">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="complaintsTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 4: SAHA ROTALARI -->
+    <section id="tab-rotalar" class="tab-content hidden space-y-4 sm:space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+        <div class="lg:col-span-5 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900 mb-1">Günlük Vardiya Rotası Oluştur</h2>
+          <p class="text-xs text-slate-500 mb-4">Yalnızca `beklemede` olan şikayetleri saha ekibine atayın.</p>
+
+          <form onsubmit="handleCreateRoute(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Rota Başlığı (`baslik`)</label>
+              <input type="text" id="routeTitle" placeholder="Örn: Şirinyer Sabah Vardiya Rotası" required
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Atanan Memur</label>
+                <select id="routeOfficerSelect" required
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Vardiya Tarihi</label>
+                <input type="date" id="routeDate" required
+                  class="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Durak Olarak Eklenecek Şikayetler</label>
+              <div id="pendingComplaintsChecklist" class="max-h-48 overflow-y-auto border border-slate-200 rounded-lg p-2.5 space-y-2 bg-slate-50">
+              </div>
+            </div>
+
+            <button type="submit"
+              class="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2.5 rounded-lg">
+              Rotayı Oluştur ve Durakları Sırala
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">Planlanan Rotalar (`rotalar` & `rota_duraklari`)</h3>
+          <div id="routesListContainer" class="space-y-3"></div>
+          <div id="routeMap" class="w-full h-[250px] sm:h-[280px] rounded-lg border border-slate-200"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Şikayet Detay & Durum Log Modalı -->
+  <div id="complaintModal" class="fixed inset-0 bg-slate-900/60 hidden items-end sm:items-center justify-center p-0 sm:p-4 z-50">
+    <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-xl space-y-4 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-slate-900">Şikayet #</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-2xl leading-none px-1">&times;</button>
+      </div>
+
+      <form onsubmit="handleUpdateStatus(event)" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
+        <input type="hidden" id="modalComplaintId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Yeni Durum (`yeni_durum`)</label>
+            <select id="modalNewStatus" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-base sm:text-sm bg-white">
+              <option value="beklemede">beklemede</option>
+              <option value="rotada">rotada</option>
+              <option value="inceleniyor">inceleniyor</option>
+              <option value="cozuldu">cozuldu</option>
+              <option value="reddedildi">reddedildi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">İşlem Notu (`not_metni`)</label>
+            <input type="text" id="modalNote" placeholder="Örn: Ekip sahada müdahale etti." required
+              class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-base sm:text-sm" />
+          </div>
+        </div>
+        <button type="submit" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-lg">
+          Durumu Güncelle ve Log Kaydet
+        </button>
+      </form>
+
+      <div>
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">İşlem Geçmişi (`sikayet_loglari`)</h4>
+        <div id="modalLogsList" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 1. VERİTABANI ŞEMASINA UYGUN SENTETİK TEST VERİLERİ (zabita_rota_db)
+    const DB = {
+      kullanicilar: [
+        { id: 1, ad_soyad: "Ahmet Yılmaz", sicil_no: "ZBT-104", rol: "operator", aktif_mi: 1, olusturulma_tarihi: "2026-09-01 08:00:00" },
+        { id: 2, ad_soyad: "Mehmet Demir", sicil_no: "ZBT-211", rol: "memur", aktif_mi: 1, olusturulma_tarihi: "2026-09-01 08:00:00" },
+        { id: 3, ad_soyad: "Ayşe Kaya", sicil_no: "ZBT-218", rol: "memur", aktif_mi: 1, olusturulma_tarihi: "2026-09-01 08:00:00" },
+        { id: 4, ad_soyad: "Mustafa Çelik", sicil_no: "ZBT-012", rol: "amir", aktif_mi: 1, olusturulma_tarihi: "2026-09-01 08:00:00" },
+        { id: 5, ad_soyad: "Zeynep Arslan", sicil_no: "ZBT-001", rol: "yonetici", aktif_mi: 1, olusturulma_tarihi: "2026-09-01 08:00:00" }
+      ],
+      kategoriler: [
+        { id: 1, ad: "Seyyar Satıcı / İşgaliye", tekrar_pencere_gun: 7, tekrar_yaricap_metre: 100, oncelik_katsayisi: 1.5, aktif_mi: 1 },
+        { id: 2, ad: "Kaldırım / Yol İşgali", tekrar_pencere_gun: 10, tekrar_yaricap_metre: 80, oncelik_katsayisi: 1.3, aktif_mi: 1 },
+        { id: 3, ad: "Gürültü / Ruhsatsız Faaliyet", tekrar_pencere_gun: 14, tekrar_yaricap_metre: 150, oncelik_katsayisi: 1.4, aktif_mi: 1 },
+        { id: 4, ad: "Pazar Yeri / Etiket Denetimi", tekrar_pencere_gun: 5, tekrar_yaricap_metre: 120, oncelik_katsayisi: 1.0, aktif_mi: 1 },
+        { id: 5, ad: "Çevre / Moloz İhlali", tekrar_pencere_gun: 7, tekrar_yaricap_metre: 100, oncelik_katsayisi: 1.2, aktif_mi: 1 }
+      ],
+      sikayetler: [
+        {
+          id: 101,
+          kategori_id: 2,
+          ilce: "Buca",
+          mahalle: "Şirinyer",
+          adres_metni: "Menderes Cad. No:42 Önü",
+          enlem: 38.388500,
+          boylam: 27.175200,
+          durum: "cozuldu",
+          tekrar_mi: 0,
+          tekrar_edilen_sikayet_id: null,
+          tekrar_sayisi: 2,
+          olusturulma_tarihi: "2026-12-12 10:15:00",
+          cozulme_tarihi: "2026-12-12 14:30:00"
+        },
+        {
+          id: 102,
+          kategori_id: 1,
+          ilce: "Buca",
+          mahalle: "Kuruçeşme",
+          adres_metni: "Doğuş Cad. No:18 Kavşağı",
+          enlem: 38.374200,
+          boylam: 27.191500,
+          durum: "rotada",
+          tekrar_mi: 0,
+          tekrar_edilen_sikayet_id: null,
+          tekrar_sayisi: 1,
+          olusturulma_tarihi: "2026-12-15 09:20:00",
+          cozulme_tarihi: null
+        },
+        {
+          id: 103,
+          kategori_id: 3,
+          ilce: "Buca",
+          mahalle: "Adatepe",
+          adres_metni: "Erdoğan Akkaya Sok. No:11",
+          enlem: 38.381800,
+          boylam: 27.182900,
+          durum: "beklemede",
+          tekrar_mi: 0,
+          tekrar_edilen_sikayet_id: null,
+          tekrar_sayisi: 0,
+          olusturulma_tarihi: "2026-12-16 08:40:00",
+          cozulme_tarihi: null
+        },
+        {
+          id: 104,
+          kategori_id: 2,
+          ilce: "Buca",
+          mahalle: "Şirinyer",
+          adres_metni: "Menderes Caddesi 44 Numara",
+          enlem: 38.388650,
+          boylam: 27.175350,
+          durum: "reddedildi",
+          tekrar_mi: 1,
+          tekrar_edilen_sikayet_id: 101,
+          tekrar_sayisi: 0,
+          olusturulma_tarihi: "2026-12-14 11:05:00",
+          cozulme_tarihi: "2026-12-14 11:08:00"
+        },
+        {
+          id: 105,
+          kategori_id: 5,
+          ilce: "Buca",
+          mahalle: "Efeler",
+          adres_metni: "312 Sokak No:9",
+          enlem: 38.392100,
+          boylam: 27.169800,
+          durum: "beklemede",
+          tekrar_mi: 0,
+          tekrar_edilen_sikayet_id: null,
+          tekrar_sayisi: 0,
+          olusturulma_tarihi: "2026-12-16 11:10:00",
+          cozulme_tarihi: null
+        }
+      ],
+      sikayet_loglari: [
+        {
+          id: 1,
+          sikayet_id: 101,
+          degistiren_id: 1,
+          eski_durum: "beklemede",
+          yeni_durum: "rotada",
+          not_metni: "Sabah vardiya rotasına eklendi.",
+          olusturulma_tarihi: "2026-12-12 11:00:00"
+        },
+        {
+          id: 2,
+          sikayet_id: 101,
+          degistiren_id: 2,
+          eski_durum: "rotada",
+          yeni_durum: "cozuldu",
+          not_metni: "İşletmeye cezai işlem uygulandı, kaldırım dubaları kaldırıldı.",
+          olusturulma_tarihi: "2026-12-12 14:30:00"
+        },
+        {
+          id: 3,
+          sikayet_id: 104,
+          degistiren_id: 1,
+          eski_durum: "beklemede",
+          yeni_durum: "reddedildi",
+          not_metni: "#101 nolu kayıt ile aynı adreste 2 gün önce çözüldüğü için ekip çıkarılmadı.",
+          olusturulma_tarihi: "2026-12-14 11:08:00"
+        }
+      ],
+      rotalar: [
+        {
+          id: 1,
+          baslik: "Kuruçeşme Öğle Denetim Rotası",
+          atanan_kullanici_id: 2,
+          olusturan_kullanici_id: 4,
+          vardiya_tarihi: "2026-12-16",
+          durum: "devam_ediyor",
+          olusturulma_tarihi: "2026-12-16 09:00:00"
+        }
+      ],
+      rota_duraklari: [
+        {
+          id: 1,
+          rota_id: 1,
+          sikayet_id: 102,
+          durak_sirasi: 1,
+          tahmini_varis: "2026-12-16 10:30:00",
+          ziyaret_tarihi: null
+        }
+      ]
+    };
+
+    // 2. UYGULAMA MANTIĞI
+    const ApiService = {
+      USE_MOCK: true,
+      BASE_URL: "http://localhost:8000/api",
+      getAll() { return DB; }
+    };
+
+    let activeUserId = 1;
+    let mainMap = null;
+    let mainLayerGroup = null;
+    let pickerMap = null;
+    let pickerMarker = null;
+    let pickerCircle = null;
+    let routeMap = null;
+    let routeLayerGroup = null;
+    let detectedMatch = null;
+
+    const STATUS_BADGES = {
+      beklemede: { label: "Beklemede", cls: "bg-amber-100 text-amber-800", color: "#f59e0b" },
+      rotada: { label: "Rotada", cls: "bg-blue-100 text-blue-800", color: "#2563eb" },
+      inceleniyor: { label: "İnceleniyor", cls: "bg-purple-100 text-purple-800", color: "#9333ea" },
+      cozuldu: { label: "Çözüldü", cls: "bg-emerald-100 text-emerald-800", color: "#059669" },
+      reddedildi: { label: "Reddedildi", cls: "bg-slate-200 text-slate-700", color: "#64748b" }
+    };
+
+    function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function nowTimestamp() {
+      return new Date().toISOString().slice(0, 19).replace("T", " ");
+    }
+
+    function getCategoryById(id) {
+      return DB.kategoriler.find((k) => k.id === Number(id));
+    }
+
+    function getUserById(id) {
+      return DB.kullanicilar.find((u) => u.id === Number(id));
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initUserSelect();
+      initFormSelects();
+      initMaps();
+      refreshAllViews();
+      document.getElementById("routeDate").value = new Date().toISOString().slice(0, 10);
+    });
+
+    function initUserSelect() {
+      const options = DB.kullanicilar
+        .filter((u) => u.aktif_mi === 1)
+        .map((u) => `<option value="${u.id}">${u.ad_soyad} (${u.rol})</option>`)
+        .join("");
+
+      document.getElementById("activeUserSelect").innerHTML = options;
+      document.getElementById("mobileUserSelect").innerHTML = options;
+      changeActiveUser("desktop");
+    }
+
+    function changeActiveUser(source) {
+      const desktopSel = document.getElementById("activeUserSelect");
+      const mobileSel = document.getElementById("mobileUserSelect");
+
+      if (source === "mobile") {
+        activeUserId = Number(mobileSel.value);
+        desktopSel.value = mobileSel.value;
+      } else {
+        activeUserId = Number(desktopSel.value);
+        mobileSel.value = desktopSel.value;
+      }
+
+      const user = getUserById(activeUserId);
+      document.getElementById("activeUserRoleBadge").textContent = `Rol: ${user.rol.toUpperCase()} (${user.sicil_no})`;
+    }
+
+    function initFormSelects() {
+      const activeCats = DB.kategoriler.filter((k) => k.aktif_mi === 1);
+      const catOptions = activeCats
+        .map((k) => `<option value="${k.id}">${k.ad} (${k.tekrar_pencere_gun}g / ${k.tekrar_yaricap_metre}m)</option>`)
+        .join("");
+
+      document.getElementById("formKategori").innerHTML = catOptions;
+      document.getElementById("mapFilterKategori").innerHTML =
+        `<option value="">Tüm Kategoriler</option>` +
+        activeCats.map((k) => `<option value="${k.id}">${k.ad}</option>`).join("");
+
+      const officers = DB.kullanicilar.filter((u) => u.rol === "memur" && u.aktif_mi === 1);
+      document.getElementById("routeOfficerSelect").innerHTML = officers
+        .map((o) => `<option value="${o.id}">${o.ad_soyad} (${o.sicil_no})</option>`)
+        .join("");
+    }
+
+    function initMaps() {
+      const tileUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+const tileAttr = "Tiles &copy; Esri";
+
+
+      mainMap = L.map("mainMap").setView([38.3845, 27.1815], 14);
+      L.tileLayer(tileUrl, { attribution: tileAttr }).addTo(mainMap);
+      mainLayerGroup = L.layerGroup().addTo(mainMap);
+
+      pickerMap = L.map("pickerMap").setView([38.3845, 27.1815], 14);
+      L.tileLayer(tileUrl, { attribution: tileAttr }).addTo(pickerMap);
+
+      pickerMap.on("click", (e) => {
+        document.getElementById("formEnlem").value = e.latlng.lat.toFixed(6);
+        document.getElementById("formBoylam").value = e.latlng.lng.toFixed(6);
+        checkDuplicateLive();
+      });
+
+      routeMap = L.map("routeMap").setView([38.3845, 27.1815], 14);
+      L.tileLayer(tileUrl, { attribution: tileAttr }).addTo(routeMap);
+      routeLayerGroup = L.layerGroup().addTo(routeMap);
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-content").forEach((el) => el.classList.add("hidden"));
+      document.getElementById(`tab-${tabName}`).classList.remove("hidden");
+
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.classList.remove("bg-amber-500", "text-slate-950");
+        btn.classList.add("text-slate-300");
+      });
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.remove("text-slate-300");
+        activeBtn.classList.add("bg-amber-500", "text-slate-950");
+      }
+
+      document.querySelectorAll(".m-nav-btn").forEach((btn) => {
+        btn.classList.remove("text-amber-400", "bg-slate-800/80");
+        btn.classList.add("text-slate-400");
+      });
+      const activeMobileBtn = document.getElementById(`m-nav-${tabName}`);
+      if (activeMobileBtn) {
+        activeMobileBtn.classList.remove("text-slate-400");
+        activeMobileBtn.classList.add("text-amber-400", "bg-slate-800/80");
+      }
+
+      setTimeout(() => {
+        if (tabName === "dashboard") mainMap.invalidateSize();
+        if (tabName === "yeni-sikayet") {
+          pickerMap.invalidateSize();
+          checkDuplicateLive();
+        }
+        if (tabName === "rotalar") routeMap.invalidateSize();
+      }, 120);
+    }
+
+    function refreshAllViews() {
+      updateStats();
+      populateMahalleFilter();
+      renderDashboardMap();
+      renderComplaintsTable();
+      renderRoutesSection();
+    }
+
+    function updateStats() {
+      const total = DB.sikayetler.length;
+      const open = DB.sikayetler.filter((s) => ["beklemede", "rotada", "inceleniyor"].includes(s.durum)).length;
+      const solved = DB.sikayetler.filter((s) => s.durum === "cozuldu").length;
+      const duplicateCount =
+        DB.sikayetler.filter((s) => s.tekrar_mi === 1).length +
+        DB.sikayetler.reduce((acc, s) => acc + (s.tekrar_sayisi || 0), 0);
+
+      document.getElementById("stat-total").textContent = total;
+      document.getElementById("stat-open").textContent = open;
+      document.getElementById("stat-duplicate").textContent = duplicateCount;
+      document.getElementById("stat-solved").textContent = solved;
+    }
+
+    function populateMahalleFilter() {
+      const select = document.getElementById("mapFilterMahalle");
+      const current = select.value;
+      const mahalleler = [...new Set(DB.sikayetler.map((s) => s.mahalle))];
+      select.innerHTML =
+        `<option value="">Tüm Mahalleler</option>` +
+        mahalleler.map((m) => `<option value="${m}">${m}</option>`).join("");
+      select.value = current;
+    }
+
+    function renderDashboardMap() {
+      mainLayerGroup.clearLayers();
+      const mahalle = document.getElementById("mapFilterMahalle").value;
+      const katId = document.getElementById("mapFilterKategori").value;
+      const durum = document.getElementById("mapFilterDurum").value;
+
+      const filtered = DB.sikayetler.filter((s) => {
+        if (mahalle && s.mahalle !== mahalle) return false;
+        if (katId && s.kategori_id !== Number(katId)) return false;
+        if (durum && s.durum !== durum) return false;
+        return true;
+      });
+
+      filtered.forEach((s) => {
+        const kat = getCategoryById(s.kategori_id);
+        const badge = STATUS_BADGES[s.durum];
+
+        const marker = L.circleMarker([s.enlem, s.boylam], {
+          radius: 9,
+          fillColor: badge.color,
+          color: "#ffffff",
+          weight: 2,
+          fillOpacity: 0.9
+        });
+
+        const circle = L.circle([s.enlem, s.boylam], {
+          radius: kat ? kat.tekrar_yaricap_metre : 100,
+          color: badge.color,
+          weight: 1,
+          fillOpacity: 0.08
+        });
+
+        marker.bindPopup(`
+          <div class="text-xs space-y-1">
+            <div class="font-bold">#${s.id} - ${kat ? kat.ad : ""}</div>
+            <div><strong>Adres:</strong> ${s.mahalle}, ${s.adres_metni}</div>
+            <div><strong>Durum:</strong> ${badge.label} | <strong>Tekrar:</strong> ${s.tekrar_sayisi}</div>
+            <button onclick="openComplaintModal(${s.id})" class="mt-1 bg-slate-900 text-white px-2.5 py-1.5 rounded text-[11px]">
+              Detay / Durum Güncelle
+            </button>
+          </div>
+        `);
+
+        marker.addTo(mainLayerGroup);
+        circle.addTo(mainLayerGroup);
+      });
+    }
+
+    function checkDuplicateLive() {
+      const katId = Number(document.getElementById("formKategori").value);
+      const enlem = parseFloat(document.getElementById("formEnlem").value);
+      const boylam = parseFloat(document.getElementById("formBoylam").value);
+      const kat = getCategoryById(katId);
+
+      if (!kat || isNaN(enlem) || isNaN(boylam)) return;
+
+      if (pickerMarker) pickerMap.removeLayer(pickerMarker);
+      if (pickerCircle) pickerMap.removeLayer(pickerCircle);
+      pickerMarker = L.marker([enlem, boylam]).addTo(pickerMap);
+      pickerCircle = L.circle([enlem, boylam], {
+        radius: kat.tekrar_yaricap_metre,
+        color: "#f59e0b",
+        fillOpacity: 0.15
+      }).addTo(pickerMap);
+      pickerMap.panTo([enlem, boylam]);
+
+      const now = new Date();
+      let bestMatch = null;
+      let minDistance = Infinity;
+
+      DB.sikayetler.forEach((s) => {
+        if (s.kategori_id !== katId) return;
+        if (s.durum === "reddedildi") return;
+
+        const dist = calculateDistanceMeters(enlem, boylam, s.enlem, s.boylam);
+        if (dist > kat.tekrar_yaricap_metre) return;
+
+        const refDate = new Date((s.cozulme_tarihi || s.olusturulma_tarihi).replace(" ", "T"));
+        const diffDays = (now - refDate) / (1000 * 60 * 60 * 24);
+
+        if (diffDays <= kat.tekrar_pencere_gun && dist < minDistance) {
+          minDistance = dist;
+          bestMatch = { complaint: s, distance: Math.round(dist) };
+        }
+      });
+
+      detectedMatch = bestMatch;
+      const alertBox = document.getElementById("duplicateAlertBox");
+      const mergeBtn = document.getElementById("btnMergeDuplicate");
+
+      if (bestMatch) {
+        const m = bestMatch.complaint;
+        const isSolved = m.durum === "cozuldu";
+        alertBox.classList.remove("hidden");
+        mergeBtn.classList.remove("hidden");
+
+        if (isSolved) {
+          alertBox.className = "rounded-xl p-3.5 border bg-rose-50 border-rose-300 text-rose-950 text-xs space-y-1";
+          alertBox.innerHTML = `
+            <div class="font-bold text-sm text-rose-800">⚠️ DİKKAT: BU ŞİKAYET DAHA ÖNCE ÇÖZÜLMÜŞ!</div>
+            <p><strong>#${m.id}</strong> nolu kayıt bu noktaya <strong>${bestMatch.distance} metre</strong> mesafede ve <strong>${m.cozulme_tarihi}</strong> tarihinde giderilmiş.</p>
+            <p>Kural: Son <strong>${kat.tekrar_pencere_gun} gün</strong> ve <strong>${kat.tekrar_yaricap_metre}m</strong> yarıçapta tekrar ekip çıkarılması önerilmez.</p>
+          `;
+        } else {
+          alertBox.className = "rounded-xl p-3.5 border bg-amber-50 border-amber-300 text-amber-950 text-xs space-y-1";
+          alertBox.innerHTML = `
+            <div class="font-bold text-sm text-amber-800">ℹ️ BİLGİ: BU ADRESTE AÇIK KAYIT MEVCUT</div>
+            <p><strong>#${m.id}</strong> nolu kayıt (${bestMatch.distance}m mesafede) şu an <strong>${m.durum.toUpperCase()}</strong> durumunda.</p>
+            <p>Yeni ekip çıkarmak yerine mevcut kaydın tekrar sayısını artırabilirsiniz.</p>
+          `;
+        }
+      } else {
+        alertBox.classList.add("hidden");
+        mergeBtn.classList.add("hidden");
+      }
+    }
+
+    function fillDemoScenario(type) {
+      if (type === "solved_dup") {
+        document.getElementById("formKategori").value = "2";
+        document.getElementById("formIlce").value = "Buca";
+        document.getElementById("formMahalle").value = "Şirinyer";
+        document.getElementById("formAdres").value = "Menderes Cad. No:42 Yanı";
+        document.getElementById("formEnlem").value = "38.388540";
+        document.getElementById("formBoylam").value = "27.175230";
+      } else if (type === "open_dup") {
+        document.getElementById("formKategori").value = "1";
+        document.getElementById("formIlce").value = "Buca";
+        document.getElementById("formMahalle").value = "Kuruçeşme";
+        document.getElementById("formAdres").value = "Doğuş Cad. No:20";
+        document.getElementById("formEnlem").value = "38.374250";
+        document.getElementById("formBoylam").value = "27.191550";
+      } else {
+        document.getElementById("formKategori").value = "4";
+        document.getElementById("formIlce").value = "Buca";
+        document.getElementById("formMahalle").value = "Yaylacık";
+        document.getElementById("formAdres").value = "190 Sokak Pazar Girişi";
+        document.getElementById("formEnlem").value = "38.379000";
+        document.getElementById("formBoylam").value = "27.171000";
+      }
+      checkDuplicateLive();
+    }
+
+    function handleCreateComplaint(e) {
+      e.preventDefault();
+      const newId = Math.max(...DB.sikayetler.map((s) => s.id)) + 1;
+      const isDup = detectedMatch ? 1 : 0;
+      const refId = detectedMatch ? detectedMatch.complaint.id : null;
+
+      const record = {
+        id: newId,
+        kategori_id: Number(document.getElementById("formKategori").value),
+        ilce: document.getElementById("formIlce").value.trim(),
+        mahalle: document.getElementById("formMahalle").value.trim(),
+        adres_metni: document.getElementById("formAdres").value.trim(),
+        enlem: parseFloat(document.getElementById("formEnlem").value),
+        boylam: parseFloat(document.getElementById("formBoylam").value),
+        durum: "beklemede",
+        tekrar_mi: isDup,
+        tekrar_edilen_sikayet_id: refId,
+        tekrar_sayisi: 0,
+        olusturulma_tarihi: nowTimestamp(),
+        cozulme_tarihi: null
+      };
+
+      DB.sikayetler.unshift(record);
+      DB.sikayet_loglari.push({
+        id: DB.sikayet_loglari.length + 1,
+        sikayet_id: newId,
+        degistiren_id: activeUserId,
+        eski_durum: "beklemede",
+        yeni_durum: "beklemede",
+        not_metni: isDup ? `Kayıt açıldı (#${refId} ile ilişkili tekrar uyarısına rağmen).` : "Yeni şikayet kaydı oluşturuldu.",
+        olusturulma_tarihi: nowTimestamp()
+      });
+
+      refreshAllViews();
+      switchTab("sikayetler");
+    }
+
+    function handleLinkDuplicate() {
+      if (!detectedMatch) return;
+      const target = detectedMatch.complaint;
+      target.tekrar_sayisi += 1;
+
+      DB.sikayet_loglari.push({
+        id: DB.sikayet_loglari.length + 1,
+        sikayet_id: target.id,
+        degistiren_id: activeUserId,
+        eski_durum: target.durum,
+        yeni_durum: target.durum,
+        not_metni: `Aynı noktadan yeni ihbar geldi; tekrar_sayisi ${target.tekrar_sayisi} olarak güncellendi, yeni ekip çıkarılmadı.`,
+        olusturulma_tarihi: nowTimestamp()
+      });
+
+      alert(`#${target.id} nolu kaydın tekrar sayısı artırıldı (${target.tekrar_sayisi}). Gereksiz saha çıkışı önlendi.`);
+      refreshAllViews();
+      switchTab("sikayetler");
+    }
+
+    function renderComplaintsTable() {
+      const onlyDup = document.getElementById("filterOnlyDuplicates").checked;
+      const list = DB.sikayetler.filter((s) => (!onlyDup ? true : s.tekrar_mi === 1 || s.tekrar_sayisi > 0));
+
+      document.getElementById("complaintsTableBody").innerHTML = list
+        .map((s) => {
+          const kat = getCategoryById(s.kategori_id);
+          const badge = STATUS_BADGES[s.durum];
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-3 font-bold text-slate-900">#${s.id}</td>
+              <td class="py-3 px-3 text-xs font-medium">${kat ? kat.ad : "-"}</td>
+              <td class="py-3 px-3">
+                <div class="font-medium text-slate-800">${s.mahalle}</div>
+                <div class="text-xs text-slate-500">${s.adres_metni}</div>
+              </td>
+              <td class="py-3 px-3">
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badge.cls}">${badge.label}</span>
+              </td>
+              <td class="py-3 px-3 text-xs">
+                ${s.tekrar_mi === 1 ? `<span class="text-rose-600 font-semibold">Tekrar (#${s.tekrar_edilen_sikayet_id})</span>` : ""}
+                <span class="text-slate-600">Sayaç: <strong>${s.tekrar_sayisi}</strong></span>
+              </td>
+              <td class="py-3 px-3 text-xs text-slate-500">${s.olusturulma_tarihi}</td>
+              <td class="py-3 px-3 text-right">
+                <button onclick="openComplaintModal(${s.id})"
+                  class="text-xs bg-slate-900 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg">
+                  Log / Durum
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      document.getElementById("complaintsMobileList").innerHTML = list
+        .map((s) => {
+          const kat = getCategoryById(s.kategori_id);
+          const badge = STATUS_BADGES[s.durum];
+          return `
+            <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900">#${s.id} • ${s.mahalle}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badge.cls}">${badge.label}</span>
+              </div>
+              <div class="text-xs font-medium text-slate-700">${kat ? kat.ad : "-"}</div>
+              <div class="text-xs text-slate-500">${s.adres_metni}</div>
+              <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
+                <div>
+                  ${s.tekrar_mi === 1 ? `<span class="text-rose-600 font-semibold mr-2">Tekrar (#${s.tekrar_edilen_sikayet_id})</span>` : ""}
+                  <span class="text-slate-600">Sayaç: <strong>${s.tekrar_sayisi}</strong></span>
+                </div>
+                <button onclick="openComplaintModal(${s.id})"
+                  class="bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-medium">
+                  Log / Durum
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function openComplaintModal(id) {
+      const s = DB.sikayetler.find((item) => item.id === id);
+      if (!s) return;
+
+      document.getElementById("modalComplaintId").value = s.id;
+      document.getElementById("modalTitle").textContent = `Şikayet #${s.id} – ${s.mahalle}`;
+      document.getElementById("modalSubtitle").textContent = `${s.adres_metni} (${s.enlem}, ${s.boylam})`;
+      document.getElementById("modalNewStatus").value = s.durum;
+      document.getElementById("modalNote").value = "";
+
+      const logs = DB.sikayet_loglari.filter((l) => l.sikayet_id === s.id);
+      document.getElementById("modalLogsList").innerHTML = logs.length
+        ? logs
+            .map((l) => {
+              const user = getUserById(l.degistiren_id);
+              return `
+                <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+                  <div class="flex flex-wrap justify-between gap-1 text-[11px] text-slate-500 mb-1">
+                    <span><strong>${user ? user.ad_soyad : "Sistem"}</strong> (${l.eski_durum} → ${l.yeni_durum})</span>
+                    <span>${l.olusturulma_tarihi}</span>
+                  </div>
+                  <p class="text-slate-800">${l.not_metni}</p>
+                </div>
+              `;
+            })
+            .join("")
+        : `<p class="text-slate-400">Henüz log kaydı yok.</p>`;
+
+      const modal = document.getElementById("complaintModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeModal() {
+      const modal = document.getElementById("complaintModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function handleUpdateStatus(e) {
+      e.preventDefault();
+      const id = Number(document.getElementById("modalComplaintId").value);
+      const newStatus = document.getElementById("modalNewStatus").value;
+      const note = document.getElementById("modalNote").value.trim();
+
+      const s = DB.sikayetler.find((item) => item.id === id);
+      const oldStatus = s.durum;
+      s.durum = newStatus;
+      if (newStatus === "cozuldu") {
+        s.cozulme_tarihi = nowTimestamp();
+      }
+
+      DB.sikayet_loglari.push({
+        id: DB.sikayet_loglari.length + 1,
+        sikayet_id: s.id,
+        degistiren_id: activeUserId,
+        eski_durum: oldStatus,
+        yeni_durum: newStatus,
+        not_metni: note,
+        olusturulma_tarihi: nowTimestamp()
+      });
+
+      refreshAllViews();
+      openComplaintModal(id);
+    }
+
+    function renderRoutesSection() {
+      const pending = DB.sikayetler.filter((s) => s.durum === "beklemede");
+      document.getElementById("pendingComplaintsChecklist").innerHTML = pending.length
+        ? pending
+            .map((s) => {
+              const kat = getCategoryById(s.kategori_id);
+              return `
+                <label class="flex items-start gap-2.5 text-xs p-2.5 bg-white rounded border border-slate-200 cursor-pointer">
+                  <input type="checkbox" name="routeStopCheck" value="${s.id}" class="mt-0.5 w-4 h-4" />
+                  <div>
+                    <div class="font-bold">#${s.id} – ${s.mahalle} (${kat ? kat.ad : ""})</div>
+                    <div class="text-slate-500">${s.adres_metni}</div>
+                  </div>
+                </label>
+              `;
+            })
+            .join("")
+        : `<p class="text-xs text-slate-400">Rotaya eklenecek beklemede şikayet yok.</p>`;
+
+      document.getElementById("routesListContainer").innerHTML = DB.rotalar
+        .map((r) => {
+          const officer = getUserById(r.atanan_kullanici_id);
+          const stops = DB.rota_duraklari
+            .filter((d) => d.rota_id === r.id)
+            .sort((a, b) => a.durak_sirasi - b.durak_sirasi);
+
+          return `
+            <div class="border border-slate-200 rounded-lg p-3 bg-slate-50">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-sm font-bold text-slate-900">${r.baslik}</h4>
+                  <p class="text-xs text-slate-500">Memur: <strong>${officer ? officer.ad_soyad : "-"}</strong> | Tarih: ${r.vardiya_tarihi}</p>
+                </div>
+                <button onclick="drawRouteOnMap(${r.id})" class="w-full sm:w-auto text-xs bg-blue-600 text-white px-3 py-2 rounded-lg font-medium">
+                  Haritada Çiz (${stops.length} Durak)
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      if (DB.rotalar.length) {
+        drawRouteOnMap(DB.rotalar[DB.rotalar.length - 1].id);
+      }
+    }
+
+    function handleCreateRoute(e) {
+      e.preventDefault();
+      const checked = [...document.querySelectorAll('input[name="routeStopCheck"]:checked')].map((el) => Number(el.value));
+      if (!checked.length) {
+        alert("En az 1 adet şikayet seçmelisiniz.");
+        return;
+      }
+
+      const newRouteId = DB.rotalar.length + 1;
+      const vardiya = document.getElementById("routeDate").value;
+
+      DB.rotalar.push({
+        id: newRouteId,
+        baslik: document.getElementById("routeTitle").value.trim(),
+        atanan_kullanici_id: Number(document.getElementById("routeOfficerSelect").value),
+        olusturan_kullanici_id: activeUserId,
+        vardiya_tarihi: vardiya,
+        durum: "planlandi",
+        olusturulma_tarihi: nowTimestamp()
+      });
+
+      checked.forEach((sikayetId, idx) => {
+        DB.rota_duraklari.push({
+          id: DB.rota_duraklari.length + 1,
+          rota_id: newRouteId,
+          sikayet_id: sikayetId,
+          durak_sirasi: idx + 1,
+          tahmini_varis: `${vardiya} 0${9 + idx}:30:00`,
+          ziyaret_tarihi: null
+        });
+
+        const s = DB.sikayetler.find((item) => item.id === sikayetId);
+        const oldStatus = s.durum;
+        s.durum = "rotada";
+
+        DB.sikayet_loglari.push({
+          id: DB.sikayet_loglari.length + 1,
+          sikayet_id: sikayetId,
+          degistiren_id: activeUserId,
+          eski_durum: oldStatus,
+          yeni_durum: "rotada",
+          not_metni: `Rota #${newRouteId} içerisine ${idx + 1}. durak olarak eklendi.`,
+          olusturulma_tarihi: nowTimestamp()
+        });
+      });
+
+      document.getElementById("routeTitle").value = "";
+      refreshAllViews();
+    }
+
+    function drawRouteOnMap(rotaId) {
+      routeLayerGroup.clearLayers();
+      const stops = DB.rota_duraklari
+        .filter((d) => d.rota_id === rotaId)
+        .sort((a, b) => a.durak_sirasi - b.durak_sirasi);
+
+      const coords = [];
+      stops.forEach((st) => {
+        const s = DB.sikayetler.find((item) => item.id === st.sikayet_id);
+        if (!s) return;
+        coords.push([s.enlem, s.boylam]);
+
+        L.marker([s.enlem, s.boylam])
+          .bindPopup(`<strong>Durak ${st.durak_sirasi}:</strong> #${s.id} - ${s.adres_metni}`)
+          .addTo(routeLayerGroup);
+      });
+
+      if (coords.length > 1) {
+        L.polyline(coords, { color: "#2563eb", weight: 4 }).addTo(routeLayerGroup);
+      }
+      if (coords.length) {
+        routeMap.fitBounds(coords, { padding: [30, 30] });
+      }
+    }
+  </script>
+</body>
+</html>
